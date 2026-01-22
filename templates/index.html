@@ -1,52 +1,97 @@
 <!DOCTYPE html>
-<html lang="pt-br">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <title>Monitoramento</title>
+    <title>Painel de Controle RTSP</title>
     <style>
-        body { background: #000; color: #fff; font-family: sans-serif; text-align: center; }
-        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 10px; padding: 10px; }
-        .cam-card { position: relative; border: 1px solid #333; background: #111; aspect-ratio: 16/9; }
-        .cam-card img { width: 100%; height: 100%; object-fit: contain; }
-        .overlay { position: absolute; bottom: 0; width: 100%; background: rgba(0,0,0,0.8); font-size: 11px; text-align: left; padding: 5px; box-sizing: border-box; }
-        .btn { padding: 15px 30px; background: #00ff00; color: #000; text-decoration: none; font-weight: bold; border-radius: 5px; display: inline-block; margin: 10px; cursor: pointer; border: none; }
-        .disabled { background: #333; color: #777; cursor: not-allowed; }
+        body { font-family: 'Segoe UI', sans-serif; background: #0a0a0a; color: #eee; margin: 0; text-align: center; }
+        .top-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 25px; background: #1a1a1a; border-bottom: 2px solid #333; position: sticky; top: 0; z-index: 1000; }
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; padding: 15px; }
+        .card { background: #222; border-radius: 8px; border: 1px solid #444; overflow: hidden; }
+        img { width: 100%; height: auto; background: #000; display: block; min-height: 200px; }
+        .info { padding: 10px; font-size: 0.85em; text-align: left; }
+        .controls { display: flex; align-items: center; gap: 15px; }
+        .btn { padding: 8px 18px; color: white; background: #007bff; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-active { background: #28a745 !important; }
+        select { padding: 8px; background: #333; color: white; border: 1px solid #555; border-radius: 4px; }
+        #timer { color: #ffc107; font-weight: bold; font-family: monospace; font-size: 1.2em; min-width: 45px; }
+        .nav-footer { margin: 20px 0 50px 0; }
     </style>
 </head>
 <body>
-
-    <h3>PÁGINA {{ page + 1 }} DE {{ total_pages }} ({{ start_index + 1 }} a {{ start_index + cameras|length }})</h3>
+    <div class="top-bar">
+        <h2 style="margin:0;">VIGILÂNCIA {{ page + 1 }} de {{ total_pages }}</h2>
+        <div class="controls">
+            <select id="scrollSelector" onchange="changeInterval()">
+                <option value="10">10s</option>
+                <option value="20">20s</option>
+                <option value="30">30s</option>
+                <option value="40">40s</option>
+                <option value="50">50s</option>
+                <option value="60">60s</option>
+            </select>
+            <button id="scrollBtn" class="btn" onclick="toggleScroll()">AUTO-SCROLL: OFF</button>
+            <span id="timer"></span>
+        </div>
+    </div>
 
     <div class="grid">
         {% for cam in cameras %}
-        <div class="cam-card">
-            <img src="{{ url_for('video_feed', cam_id=loop.index0 + start_index) }}" class="cam-img">
-            <div class="overlay">
-                <b>IP: {{ cam.ip }}</b> | {{ cam.res }}<br>
-                ISP: {{ cam.isp }}
+        <div class="card">
+            <img src="{{ url_for('video_feed', cam_id=start_index + loop.index0) }}">
+            <div class="info">
+                <strong>IP:</strong> {{ cam.ip }} | <strong>RES:</strong> {{ cam.res }}<br>
+                <strong>LOC:</strong> {{ cam.country }} | <strong>ISP:</strong> {{ cam.isp }}
             </div>
         </div>
         {% endfor %}
     </div>
 
-    <div class="nav">
-        <button onclick="irPara('/?page={{ page - 1 }}')" class="btn {{ 'disabled' if page == 0 }}">ANTERIOR</button>
-        <button onclick="irPara('/?page={{ page + 1 }}')" class="btn {{ 'disabled' if page >= total_pages - 1 }}">PRÓXIMO</button>
+    <div class="nav-footer">
+        <button onclick="navigate({{ page - 1 }})" class="btn" {% if page <= 0 %}style="visibility:hidden"{% endif %}>ANTERIOR</button>
+        <button onclick="navigate({{ page + 1 }})" class="btn" {% if page >= total_pages - 1 %}style="visibility:hidden"{% endif %}>PRÓXIMA</button>
     </div>
 
     <script>
-        function irPara(url) {
-            // 1. Seleciona todas as imagens
-            const imgs = document.querySelectorAll('.cam-img');
-            // 2. "Limpa" o src delas para forçar o navegador a fechar a conexão HTTP
-            imgs.forEach(img => {
-                img.src = "";
-                img.remove();
-            });
-            // 3. Aguarda um milissegundo e navega
-            setTimeout(() => {
-                window.location.href = url;
-            }, 100);
+        let isScrolling = localStorage.getItem('autoScroll') === 'true';
+        let scrollTime = parseInt(localStorage.getItem('scrollTime')) || 20;
+        let timeLeft = scrollTime;
+        
+        const btn = document.getElementById('scrollBtn');
+        const selector = document.getElementById('scrollSelector');
+        const timerLabel = document.getElementById('timer');
+
+        selector.value = scrollTime;
+
+        // FUNÇÃO VITAL: Limpa conexões antes de navegar
+        function navigate(target) {
+            window.stop(); // Cancela todos os streams pendentes no navegador
+            window.location.href = "/?page=" + target;
+        }
+
+        function changeInterval() {
+            scrollTime = parseInt(selector.value);
+            localStorage.setItem('scrollTime', scrollTime);
+            timeLeft = scrollTime;
+        }
+
+        function toggleScroll() {
+            isScrolling = !isScrolling;
+            localStorage.setItem('autoScroll', isScrolling);
+            window.location.reload();
+        }
+
+        if (isScrolling) {
+            btn.classList.add('btn-active');
+            btn.innerText = "AUTO-SCROLL: ON";
+            setInterval(() => {
+                timeLeft--;
+                timerLabel.innerText = timeLeft + "s";
+                if (timeLeft <= 0) {
+                    let next = {{ page }} + 1;
+                    if (next >= {{ total_pages }}) next = 0;
+                    navigate(next);
+                }
+            }, 1000);
         }
     </script>
 </body>

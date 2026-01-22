@@ -1,0 +1,14 @@
+# Ambiente Virtual (Dependências locais)
+venv/
+
+# Cache do Python (Arquivos gerados na execução)
+__pycache__/
+*.pyc
+
+# Arquivo de dados (Contém IPs e informações de infra)
+relatorio_infra_cameras.txt
+
+# Arquivos de sistema/IDE
+.DS_Store
+.vscode/
+.idea/
