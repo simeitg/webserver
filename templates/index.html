@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Monitoramento</title>
+    <style>
+        body { background: #000; color: #fff; font-family: sans-serif; text-align: center; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 10px; padding: 10px; }
+        .cam-card { position: relative; border: 1px solid #333; background: #111; aspect-ratio: 16/9; }
+        .cam-card img { width: 100%; height: 100%; object-fit: contain; }
+        .overlay { position: absolute; bottom: 0; width: 100%; background: rgba(0,0,0,0.8); font-size: 11px; text-align: left; padding: 5px; box-sizing: border-box; }
+        .btn { padding: 15px 30px; background: #00ff00; color: #000; text-decoration: none; font-weight: bold; border-radius: 5px; display: inline-block; margin: 10px; cursor: pointer; border: none; }
+        .disabled { background: #333; color: #777; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+
+    <h3>PÁGINA {{ page + 1 }} DE {{ total_pages }} ({{ start_index + 1 }} a {{ start_index + cameras|length }})</h3>
+
+    <div class="grid">
+        {% for cam in cameras %}
+        <div class="cam-card">
+            <img src="{{ url_for('video_feed', cam_id=loop.index0 + start_index) }}" class="cam-img">
+            <div class="overlay">
+                <b>IP: {{ cam.ip }}</b> | {{ cam.res }}<br>
+                ISP: {{ cam.isp }}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="nav">
+        <button onclick="irPara('/?page={{ page - 1 }}')" class="btn {{ 'disabled' if page == 0 }}">ANTERIOR</button>
+        <button onclick="irPara('/?page={{ page + 1 }}')" class="btn {{ 'disabled' if page >= total_pages - 1 }}">PRÓXIMO</button>
+    </div>
+
+    <script>
+        function irPara(url) {
+            // 1. Seleciona todas as imagens
+            const imgs = document.querySelectorAll('.cam-img');
+            // 2. "Limpa" o src delas para forçar o navegador a fechar a conexão HTTP
+            imgs.forEach(img => {
+                img.src = "";
+                img.remove();
+            });
+            // 3. Aguarda um milissegundo e navega
+            setTimeout(() => {
+                window.location.href = url;
+            }, 100);
+        }
+    </script>
+</body>
+</html>
